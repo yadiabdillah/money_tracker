@@ -44,16 +44,11 @@
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a href="#"
-                           class="nav-link d-flex align-items-center justify-content-between disabled"
-                           aria-disabled="true"
-                           tabindex="-1"
-                           title="Transactions (Coming Soon)">
-                            <span class="d-flex align-items-center gap-2">
-                                <i class="bi bi-arrow-left-right"></i>
-                                <span class="sidebar-nav-text">Transactions</span>
-                            </span>
-                            <span class="badge bg-secondary bg-opacity-25 text-light sidebar-badge">Soon</span>
+                        <a href="{{ route('transactions.index') }}"
+                           class="nav-link d-flex align-items-center gap-2 {{ request()->routeIs('transactions.*') ? 'active' : '' }}"
+                           title="Transactions">
+                            <i class="bi bi-arrow-left-right"></i>
+                            <span class="sidebar-nav-text">Transactions</span>
                         </a>
                     </li>
                 </ul>
@@ -91,7 +86,7 @@
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a href="#family-workspace-card"
+                        <a href="{{ request()->routeIs('dashboard') ? '#family-workspace-card' : route('dashboard') . '#family-workspace-card' }}"
                            class="nav-link d-flex align-items-center gap-2"
                            title="Family & Members">
                             <i class="bi bi-people"></i>

@@ -175,12 +175,15 @@
         <div class="row g-3 g-md-4">
             <div class="col-12 col-xl-8">
                 <div class="card border-0 shadow-sm h-100">
-                    <div class="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
+                    <div class="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between gap-2 flex-wrap">
                         <div>
                             <h5 class="card-title fw-bold mb-0">Recent Transactions</h5>
-                            <small class="text-muted">Latest family activity</small>
+                            <small class="text-muted">Latest family activity (Last 10)</small>
                         </div>
-                        <span class="badge bg-light text-secondary border">Last 10</span>
+                        <div class="d-flex align-items-center gap-2">
+                            <a href="{{ route('transactions.index') }}" class="btn btn-sm btn-outline-primary">View All</a>
+                            <a href="{{ route('transactions.index', ['action' => 'create']) }}" class="btn btn-sm btn-primary">+ Add</a>
+                        </div>
                     </div>
                     <div class="card-body p-0">
                         @if ($recent_transactions->isEmpty())
