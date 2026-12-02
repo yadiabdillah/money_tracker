@@ -13,3 +13,4 @@
 # Antigravity multi-agent orchestration and design plans
 .agents/
 plans/
+.playwright-mcp/
