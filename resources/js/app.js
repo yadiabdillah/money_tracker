@@ -267,6 +267,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initAccountsPage();
     initFamilyPage();
     initReportsPage();
+    initProfilePage();
 });
 
 function getTodayIsoDate() {
@@ -1277,4 +1278,53 @@ function initReportsPage() {
             },
         });
     }
+}
+
+function initProfilePage() {
+    const profileInfoForm = document.getElementById('profile-info-form');
+    const profilePasswordForm = document.getElementById('profile-password-form');
+
+    if (!profileInfoForm && !profilePasswordForm) {
+        return;
+    }
+
+    const bindSubmitGuard = (form, loadingText) => {
+        if (!form) {
+            return;
+        }
+        const submitBtn = form.querySelector('button[type="submit"]');
+        form.addEventListener('submit', () => {
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>${loadingText}`;
+            }
+        });
+    };
+
+    bindSubmitGuard(profileInfoForm, 'Saving...');
+    bindSubmitGuard(profilePasswordForm, 'Updating...');
+
+    document.querySelectorAll('.toggle-password-btn[data-target]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const targetSelector = btn.dataset.target;
+            if (!targetSelector) {
+                return;
+            }
+            const input = targetSelector.startsWith('#')
+                ? document.querySelector(targetSelector)
+                : document.getElementById(targetSelector);
+            if (!input) {
+                return;
+            }
+
+            const isPassword = input.getAttribute('type') === 'password';
+            input.setAttribute('type', isPassword ? 'text' : 'password');
+
+            const icon = btn.querySelector('i');
+            if (icon) {
+                icon.classList.toggle('bi-eye', !isPassword);
+                icon.classList.toggle('bi-eye-slash', isPassword);
+            }
+        });
+    });
 }

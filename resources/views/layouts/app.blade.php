@@ -91,6 +91,14 @@
                             <span class="sidebar-nav-text">Family &amp; Members</span>
                         </a>
                     </li>
+                    <li class="nav-item">
+                        <a href="{{ route('profile.edit') }}"
+                           class="nav-link d-flex align-items-center gap-2 {{ request()->routeIs('profile.*') ? 'active' : '' }}"
+                           title="My Profile">
+                            <i class="bi bi-person-circle"></i>
+                            <span class="sidebar-nav-text">My Profile</span>
+                        </a>
+                    </li>
                 </ul>
             </nav>
 
@@ -131,7 +139,10 @@
                     @yield('topbar-actions')
 
                     @if ($activeUser)
-                        <div class="d-none d-md-flex align-items-center gap-2 border-start ps-3">
+                        <a href="{{ route('profile.edit') }}"
+                           id="topbar-profile-link"
+                           class="d-none d-md-flex align-items-center gap-2 border-start ps-3 text-decoration-none"
+                           title="My Profile">
                             <div class="text-end lh-sm">
                                 <div class="small fw-semibold text-dark">{{ $activeUser->name }}</div>
                                 <div class="d-flex align-items-center justify-content-end gap-1 mt-1">
@@ -141,7 +152,7 @@
                                     </span>
                                 </div>
                             </div>
-                        </div>
+                        </a>
                     @endif
 
                     <form method="POST" action="{{ route('logout') }}" id="logout-form" class="mb-0">
