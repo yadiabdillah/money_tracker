@@ -64,16 +64,11 @@
                 <div class="sidebar-section-label text-uppercase small fw-semibold px-3 mb-2">Analytics</div>
                 <ul class="nav nav-pills flex-column gap-1 mb-3">
                     <li class="nav-item">
-                        <a href="#"
-                           class="nav-link d-flex align-items-center justify-content-between disabled"
-                           aria-disabled="true"
-                           tabindex="-1"
-                           title="Reports (Coming Soon)">
-                            <span class="d-flex align-items-center gap-2">
-                                <i class="bi bi-bar-chart-line"></i>
-                                <span class="sidebar-nav-text">Reports</span>
-                            </span>
-                            <span class="badge bg-secondary bg-opacity-25 text-light sidebar-badge">Soon</span>
+                        <a href="{{ route('reports.index') }}"
+                           class="nav-link d-flex align-items-center gap-2 {{ request()->routeIs('reports.*') ? 'active' : '' }}"
+                           title="Reports">
+                            <i class="bi bi-bar-chart-line"></i>
+                            <span class="sidebar-nav-text">Reports</span>
                         </a>
                     </li>
                 </ul>
@@ -89,8 +84,8 @@
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a href="{{ request()->routeIs('dashboard') ? '#family-workspace-card' : route('dashboard') . '#family-workspace-card' }}"
-                           class="nav-link d-flex align-items-center gap-2"
+                        <a href="{{ route('family.index') }}"
+                           class="nav-link d-flex align-items-center gap-2 {{ request()->routeIs('family.*') ? 'active' : '' }}"
                            title="Family & Members">
                             <i class="bi bi-people"></i>
                             <span class="sidebar-nav-text">Family &amp; Members</span>

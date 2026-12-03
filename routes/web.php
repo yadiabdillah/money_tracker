@@ -5,6 +5,8 @@ use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\FamilyController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\TransactionController;
 
 /*
@@ -51,4 +53,18 @@ Route::middleware('auth')->group(function () {
         ->name('accounts.toggle');
     Route::post('/accounts/transfer', [AccountController::class, 'transfer'])
         ->name('accounts.transfer');
+
+    Route::get('/family', [FamilyController::class, 'index'])
+        ->name('family.index');
+    Route::put('/family', [FamilyController::class, 'update'])
+        ->name('family.update');
+    Route::post('/family/regenerate-invite', [FamilyController::class, 'regenerateInvite'])
+        ->name('family.regenerate-invite');
+    Route::patch('/family/members/{user}/role', [FamilyController::class, 'updateMemberRole'])
+        ->name('family.members.role');
+    Route::patch('/family/members/{user}/toggle', [FamilyController::class, 'toggleMember'])
+        ->name('family.members.toggle');
+
+    Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
+    Route::get('/reports/export', [ReportController::class, 'export'])->name('reports.export');
 });

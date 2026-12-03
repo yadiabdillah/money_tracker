@@ -366,6 +366,12 @@
                                 <span class="small text-dark">{{ $user->created_at?->format('M d, Y') ?? '-' }}</span>
                             </div>
                         </div>
+
+                        <a href="{{ route('family.index') }}"
+                           id="manage-family-btn"
+                           class="btn btn-sm btn-outline-primary w-100 mt-3">
+                            Manage Family
+                        </a>
                     </div>
                 </div>
             </div>

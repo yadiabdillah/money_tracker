@@ -265,6 +265,8 @@ document.addEventListener('DOMContentLoaded', () => {
     initTransactionsPage();
     initCategoriesPage();
     initAccountsPage();
+    initFamilyPage();
+    initReportsPage();
 });
 
 function getTodayIsoDate() {
@@ -1079,4 +1081,200 @@ function initAccountsPage() {
             }
         }
     });
+}
+
+function initFamilyPage() {
+    const familySettingsCard = document.getElementById('family-settings-card');
+    const familyMembersCard = document.getElementById('family-members-card');
+
+    if (!familySettingsCard && !familyMembersCard) {
+        return;
+    }
+
+    const editFamilyModalEl = document.getElementById('editFamilyModal');
+    const editFamilyForm = document.getElementById('edit-family-form');
+    if (editFamilyModalEl && editFamilyForm) {
+        const familyNameInput = document.getElementById('family-name-input');
+        const submitBtn = editFamilyForm.querySelector('button[type="submit"]');
+        const defaultSubmitHtml = submitBtn ? submitBtn.innerHTML : '';
+
+        editFamilyForm.addEventListener('submit', () => {
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Saving...';
+            }
+        });
+
+        editFamilyModalEl.addEventListener('hidden.bs.modal', () => {
+            editFamilyForm.reset();
+            editFamilyForm.querySelectorAll('.is-invalid').forEach((el) => {
+                el.classList.remove('is-invalid');
+            });
+            if (familyNameInput && familyNameInput.dataset.defaultName !== undefined) {
+                familyNameInput.value = familyNameInput.dataset.defaultName;
+            }
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = defaultSubmitHtml;
+            }
+        });
+    }
+
+    const regenerateModalEl = document.getElementById('regenerateInviteModal');
+    const regenerateForm = document.getElementById('regenerate-invite-form');
+    if (regenerateModalEl && regenerateForm) {
+        const submitBtn = regenerateForm.querySelector('button[type="submit"]');
+        const defaultSubmitHtml = submitBtn ? submitBtn.innerHTML : '';
+
+        regenerateForm.addEventListener('submit', () => {
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Regenerating...';
+            }
+        });
+
+        regenerateModalEl.addEventListener('hidden.bs.modal', () => {
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = defaultSubmitHtml;
+            }
+        });
+    }
+
+    if (familyMembersCard) {
+        familyMembersCard.addEventListener('submit', (event) => {
+            const actionForm = event.target.closest('.role-toggle-form, .member-toggle-form');
+            if (!actionForm) {
+                return;
+            }
+            const submitBtn = actionForm.querySelector('button[type="submit"]');
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Updating...';
+            }
+        });
+    }
+}
+
+function initReportsPage() {
+    const dataEl = document.getElementById('reports-chart-data');
+    if (!dataEl) {
+        return;
+    }
+
+    let chartData;
+    try {
+        chartData = JSON.parse(dataEl.textContent || '{}');
+    } catch {
+        return;
+    }
+
+    const trendCanvas = document.getElementById('reportsTrendChart');
+    if (trendCanvas && chartData.trend && Array.isArray(chartData.trend.labels)) {
+        new Chart(trendCanvas, {
+            type: 'bar',
+            data: {
+                labels: chartData.trend.labels,
+                datasets: [
+                    {
+                        label: 'Income',
+                        data: chartData.trend.incomes || [],
+                        backgroundColor: 'rgba(16, 185, 129, 0.85)',
+                        borderColor: '#10b981',
+                        borderWidth: 1,
+                        borderRadius: 6,
+                        maxBarThickness: 28,
+                    },
+                    {
+                        label: 'Expense',
+                        data: chartData.trend.expenses || [],
+                        backgroundColor: 'rgba(239, 68, 68, 0.85)',
+                        borderColor: '#ef4444',
+                        borderWidth: 1,
+                        borderRadius: 6,
+                        maxBarThickness: 28,
+                    },
+                ],
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: {
+                    mode: 'index',
+                    intersect: false,
+                },
+                plugins: {
+                    legend: {
+                        position: 'top',
+                        align: 'end',
+                        labels: {
+                            usePointStyle: true,
+                            boxWidth: 8,
+                        },
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: (ctx) => `${ctx.dataset.label}: ${formatIdr(ctx.parsed.y)}`,
+                        },
+                    },
+                },
+                scales: {
+                    x: {
+                        grid: {
+                            display: false,
+                        },
+                    },
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: (value) => formatIdr(value),
+                        },
+                        grid: {
+                            color: 'rgba(148, 163, 184, 0.15)',
+                        },
+                    },
+                },
+            },
+        });
+    }
+
+    const categoryCanvas = document.getElementById('reportsCategoryChart');
+    const items = Array.isArray(chartData.categories) ? chartData.categories : [];
+
+    if (categoryCanvas && items.length > 0) {
+        const fallbackColors = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899'];
+        new Chart(categoryCanvas, {
+            type: 'doughnut',
+            data: {
+                labels: items.map((item) => item.name),
+                datasets: [
+                    {
+                        data: items.map((item) => item.total),
+                        backgroundColor: items.map((item, idx) => item.color || fallbackColors[idx % fallbackColors.length]),
+                        borderWidth: 2,
+                        borderColor: '#ffffff',
+                    },
+                ],
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '68%',
+                plugins: {
+                    legend: {
+                        display: false,
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: (ctx) => {
+                                const item = items[ctx.dataIndex];
+                                const pct = item && item.percentage !== undefined ? ` (${item.percentage}%)` : '';
+                                return `${ctx.label}: ${formatIdr(ctx.parsed)}${pct}`;
+                            },
+                        },
+                    },
+                },
+            },
+        });
+    }
 }
