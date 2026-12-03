@@ -68,6 +68,16 @@ class AuthenticationTest extends TestCase
         $this->assertDatabaseHas('families', [
             'name' => 'The Test Family',
         ]);
+
+        $family = Family::where('name', 'The Test Family')->orderByDesc('id')->first();
+        $this->assertNotNull($family);
+        $this->assertDatabaseHas('accounts', [
+            'family_id' => $family->id,
+            'name' => 'Main Bank Account',
+            'account_type' => 'bank',
+            'is_default' => 1,
+            'is_active' => 1,
+        ]);
     }
 
     public function test_user_can_register_by_joining_existing_family(): void

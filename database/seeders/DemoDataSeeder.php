@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use App\Models\Account;
 use App\Models\Family;
 use App\Models\User;
 use App\Models\Category;
@@ -46,17 +47,47 @@ class DemoDataSeeder extends Seeder
             ]
         );
 
-        // 4. Resolve Categories
+        // 4. Create Demo Accounts
+        $mainAccount = Account::firstOrCreate(
+            [
+                'family_id' => $family->id,
+                'name' => 'Main Bank Account',
+            ],
+            [
+                'account_type' => 'bank',
+                'account_number' => '1234-5678-90',
+                'initial_balance' => 0.00,
+                'is_default' => true,
+                'is_active' => true,
+            ]
+        );
+
+        $ewalletAccount = Account::firstOrCreate(
+            [
+                'family_id' => $family->id,
+                'name' => 'GoPay',
+            ],
+            [
+                'account_type' => 'ewallet',
+                'account_number' => '0812-3456-7890',
+                'initial_balance' => 250000.00,
+                'is_default' => false,
+                'is_active' => true,
+            ]
+        );
+
+        // 5. Resolve Categories
         $salaryCat = Category::where('name', 'Salary')->where('type', 'income')->first();
         $foodCat = Category::where('name', 'Food')->where('type', 'expense')->first();
         $transportCat = Category::where('name', 'Transport')->where('type', 'expense')->first();
         $billsCat = Category::where('name', 'Bills')->where('type', 'expense')->first();
 
-        // 5. Create Demo Transactions
+        // 6. Create Demo Transactions
         $demoTransactions = [
             [
                 'family_id' => $family->id,
                 'user_id' => $admin->id,
+                'account_id' => $mainAccount->id,
                 'category_id' => $salaryCat?->id ?? 1,
                 'type' => 'income',
                 'amount' => 5000000.00,
@@ -66,6 +97,7 @@ class DemoDataSeeder extends Seeder
             [
                 'family_id' => $family->id,
                 'user_id' => $admin->id,
+                'account_id' => $ewalletAccount->id,
                 'category_id' => $foodCat?->id ?? 2,
                 'type' => 'expense',
                 'amount' => 125000.00,
@@ -75,6 +107,7 @@ class DemoDataSeeder extends Seeder
             [
                 'family_id' => $family->id,
                 'user_id' => $member->id,
+                'account_id' => $ewalletAccount->id,
                 'category_id' => $transportCat?->id ?? 3,
                 'type' => 'expense',
                 'amount' => 35000.00,
@@ -84,6 +117,7 @@ class DemoDataSeeder extends Seeder
             [
                 'family_id' => $family->id,
                 'user_id' => $admin->id,
+                'account_id' => $mainAccount->id,
                 'category_id' => $billsCat?->id ?? 4,
                 'type' => 'expense',
                 'amount' => 450000.00,
@@ -101,6 +135,7 @@ class DemoDataSeeder extends Seeder
                     'transaction_date' => $tx['transaction_date'],
                 ],
                 [
+                    'account_id' => $tx['account_id'],
                     'category_id' => $tx['category_id'],
                     'type' => $tx['type'],
                     'amount' => $tx['amount'],

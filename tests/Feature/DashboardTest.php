@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Account;
 use App\Models\Category;
 use App\Models\Family;
 use App\Models\Transaction;
@@ -65,6 +66,9 @@ class DashboardTest extends TestCase
         $response->assertViewHas('recent_transactions', function ($transactions) {
             return $transactions->isEmpty();
         });
+        $response->assertViewHas('accounts', function ($accounts) {
+            return $accounts->isEmpty();
+        });
     }
 
     public function test_dashboard_aggregates_real_transactions_and_excludes_deleted_records(): void
@@ -72,6 +76,24 @@ class DashboardTest extends TestCase
         $family = Family::create([
             'name' => 'Metrics Family',
             'invite_code' => 'METRIC01',
+        ]);
+
+        $account = Account::create([
+            'family_id' => $family->id,
+            'name' => 'Main Bank Account',
+            'account_type' => 'bank',
+            'initial_balance' => 0.00,
+            'is_default' => true,
+            'is_active' => true,
+        ]);
+
+        $walletAccount = Account::create([
+            'family_id' => $family->id,
+            'name' => 'Cash Wallet',
+            'account_type' => 'cash',
+            'initial_balance' => 0.00,
+            'is_default' => false,
+            'is_active' => true,
         ]);
 
         $activeMember = User::create([
@@ -129,6 +151,7 @@ class DashboardTest extends TestCase
         Transaction::create([
             'family_id' => $family->id,
             'user_id' => $activeMember->id,
+            'account_id' => $account->id,
             'category_id' => $salaryCat->id,
             'type' => 'income',
             'amount' => 5000000,
@@ -140,6 +163,7 @@ class DashboardTest extends TestCase
         Transaction::create([
             'family_id' => $family->id,
             'user_id' => $activeMember->id,
+            'account_id' => $account->id,
             'category_id' => $foodCat->id,
             'type' => 'expense',
             'amount' => 1500000,
@@ -151,6 +175,7 @@ class DashboardTest extends TestCase
         Transaction::create([
             'family_id' => $family->id,
             'user_id' => $activeMember->id,
+            'account_id' => $account->id,
             'category_id' => $transportCat->id,
             'type' => 'expense',
             'amount' => 500000,
@@ -159,10 +184,25 @@ class DashboardTest extends TestCase
             'is_deleted' => false,
         ]);
 
+        // Internal transfer (must NOT inflate income, expense, transaction_count, or overall_balance)
+        Transaction::create([
+            'family_id' => $family->id,
+            'user_id' => $activeMember->id,
+            'account_id' => $account->id,
+            'transfer_account_id' => $walletAccount->id,
+            'category_id' => null,
+            'type' => 'transfer',
+            'amount' => 750000,
+            'description' => 'Wallet Topup',
+            'transaction_date' => $currentMonthDate,
+            'is_deleted' => false,
+        ]);
+
         // Previous month income (affects overall_balance & monthly_trend, not selected month KPIs)
         Transaction::create([
             'family_id' => $family->id,
             'user_id' => $activeMember->id,
+            'account_id' => $account->id,
             'category_id' => $salaryCat->id,
             'type' => 'income',
             'amount' => 1000000,
@@ -175,6 +215,7 @@ class DashboardTest extends TestCase
         Transaction::create([
             'family_id' => $family->id,
             'user_id' => $activeMember->id,
+            'account_id' => $account->id,
             'category_id' => $foodCat->id,
             'type' => 'expense',
             'amount' => 999999,
@@ -187,6 +228,7 @@ class DashboardTest extends TestCase
         $softDeleted = Transaction::create([
             'family_id' => $family->id,
             'user_id' => $activeMember->id,
+            'account_id' => $account->id,
             'category_id' => $foodCat->id,
             'type' => 'expense',
             'amount' => 888888,
@@ -208,6 +250,17 @@ class DashboardTest extends TestCase
             'family_members_count' => 2,
         ]);
 
+        $response->assertViewHas('accounts', function ($accounts) use ($account, $walletAccount) {
+            $bank = $accounts->firstWhere('id', $account->id);
+            $wallet = $accounts->firstWhere('id', $walletAccount->id);
+
+            return $accounts->count() === 2
+                && $bank !== null
+                && $wallet !== null
+                && (float) $bank->live_balance === 3250000.0
+                && (float) $wallet->live_balance === 750000.0;
+        });
+
         $response->assertViewHas('category_breakdown', function (array $breakdown) {
             return $breakdown['has_data'] === true
                 && count($breakdown['items']) === 2
@@ -227,11 +280,13 @@ class DashboardTest extends TestCase
         });
 
         $response->assertViewHas('recent_transactions', function ($recent) {
-            return $recent->count() === 4
+            return $recent->count() === 5
                 && !$recent->pluck('description')->contains('Flagged Deleted Expense')
                 && !$recent->pluck('description')->contains('Soft Deleted Expense')
                 && $recent->first()->relationLoaded('category')
-                && $recent->first()->relationLoaded('user');
+                && $recent->first()->relationLoaded('user')
+                && $recent->first()->relationLoaded('account')
+                && $recent->first()->relationLoaded('transferAccount');
         });
     }
 
@@ -244,6 +299,24 @@ class DashboardTest extends TestCase
         $familyB = Family::create([
             'name' => 'Family Beta',
             'invite_code' => 'BETA0002',
+        ]);
+
+        $accountA = Account::create([
+            'family_id' => $familyA->id,
+            'name' => 'Alpha Bank',
+            'account_type' => 'bank',
+            'initial_balance' => 0.00,
+            'is_default' => true,
+            'is_active' => true,
+        ]);
+
+        $accountB = Account::create([
+            'family_id' => $familyB->id,
+            'name' => 'Beta Bank',
+            'account_type' => 'bank',
+            'initial_balance' => 0.00,
+            'is_default' => true,
+            'is_active' => true,
         ]);
 
         $userA = User::create([
@@ -283,6 +356,7 @@ class DashboardTest extends TestCase
         Transaction::create([
             'family_id' => $familyA->id,
             'user_id' => $userA->id,
+            'account_id' => $accountA->id,
             'category_id' => $catA->id,
             'type' => 'expense',
             'amount' => 125000,
@@ -294,6 +368,7 @@ class DashboardTest extends TestCase
         Transaction::create([
             'family_id' => $familyB->id,
             'user_id' => $userB->id,
+            'account_id' => $accountB->id,
             'category_id' => $catB->id,
             'type' => 'expense',
             'amount' => 9900000,
@@ -327,6 +402,15 @@ class DashboardTest extends TestCase
             'invite_code' => 'FILTER01',
         ]);
 
+        $account = Account::create([
+            'family_id' => $family->id,
+            'name' => 'Main Bank Account',
+            'account_type' => 'bank',
+            'initial_balance' => 0.00,
+            'is_default' => true,
+            'is_active' => true,
+        ]);
+
         $user = User::create([
             'family_id' => $family->id,
             'name' => 'Filter User',
@@ -349,6 +433,7 @@ class DashboardTest extends TestCase
         Transaction::create([
             'family_id' => $family->id,
             'user_id' => $user->id,
+            'account_id' => $account->id,
             'category_id' => $cat->id,
             'type' => 'expense',
             'amount' => 350000,
@@ -360,6 +445,7 @@ class DashboardTest extends TestCase
         Transaction::create([
             'family_id' => $family->id,
             'user_id' => $user->id,
+            'account_id' => $account->id,
             'category_id' => $cat->id,
             'type' => 'expense',
             'amount' => 100000,
@@ -408,5 +494,6 @@ class DashboardTest extends TestCase
         $this->assertFalse($data['monthly_trend']['has_data']);
         $this->assertFalse($data['category_breakdown']['has_data']);
         $this->assertTrue($data['recent_transactions']->isEmpty());
+        $this->assertTrue($data['accounts']->isEmpty());
     }
 }

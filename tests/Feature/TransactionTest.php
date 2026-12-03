@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Account;
 use App\Models\Category;
 use App\Models\Family;
 use App\Models\Transaction;
@@ -31,7 +32,16 @@ class TransactionTest extends TestCase
             'is_active' => true,
         ]);
 
-        return [$family, $user];
+        $account = Account::create([
+            'family_id' => $family->id,
+            'name' => 'Main Bank Account',
+            'account_type' => 'bank',
+            'initial_balance' => 0.00,
+            'is_default' => true,
+            'is_active' => true,
+        ]);
+
+        return [$family, $user, $account];
     }
 
     public function test_guest_is_redirected_to_login_from_transactions(): void
@@ -43,8 +53,8 @@ class TransactionTest extends TestCase
 
     public function test_index_lists_only_own_family_and_excludes_deleted_transactions(): void
     {
-        [$familyA, $userA] = $this->createFamilyWithUser('Family Alpha', 'TXALP001', 'alpha');
-        [$familyB, $userB] = $this->createFamilyWithUser('Family Beta', 'TXBET002', 'beta');
+        [$familyA, $userA, $accountA] = $this->createFamilyWithUser('Family Alpha', 'TXALP001', 'alpha');
+        [$familyB, $userB, $accountB] = $this->createFamilyWithUser('Family Beta', 'TXBET002', 'beta');
 
         $catA = Category::create([
             'family_id' => $familyA->id,
@@ -63,6 +73,7 @@ class TransactionTest extends TestCase
         Transaction::create([
             'family_id' => $familyA->id,
             'user_id' => $userA->id,
+            'account_id' => $accountA->id,
             'category_id' => $catA->id,
             'type' => 'expense',
             'amount' => 75000,
@@ -74,6 +85,7 @@ class TransactionTest extends TestCase
         Transaction::create([
             'family_id' => $familyA->id,
             'user_id' => $userA->id,
+            'account_id' => $accountA->id,
             'category_id' => $catA->id,
             'type' => 'expense',
             'amount' => 50000,
@@ -85,6 +97,7 @@ class TransactionTest extends TestCase
         $softDeleted = Transaction::create([
             'family_id' => $familyA->id,
             'user_id' => $userA->id,
+            'account_id' => $accountA->id,
             'category_id' => $catA->id,
             'type' => 'expense',
             'amount' => 25000,
@@ -97,6 +110,7 @@ class TransactionTest extends TestCase
         Transaction::create([
             'family_id' => $familyB->id,
             'user_id' => $userB->id,
+            'account_id' => $accountB->id,
             'category_id' => $catB->id,
             'type' => 'expense',
             'amount' => 900000,
@@ -123,7 +137,7 @@ class TransactionTest extends TestCase
 
     public function test_index_filters_by_type_category_date_range_and_search(): void
     {
-        [$family, $user] = $this->createFamilyWithUser('Filter Ledger Family', 'TXFIL001', 'filter');
+        [$family, $user, $account] = $this->createFamilyWithUser('Filter Ledger Family', 'TXFIL001', 'filter');
 
         $salaryCat = Category::create([
             'family_id' => $family->id,
@@ -151,6 +165,7 @@ class TransactionTest extends TestCase
             Transaction::create([
                 'family_id' => $family->id,
                 'user_id' => $user->id,
+                'account_id' => $account->id,
                 'category_id' => $foodCat->id,
                 'type' => 'expense',
                 'amount' => 10000,
@@ -164,6 +179,7 @@ class TransactionTest extends TestCase
         Transaction::create([
             'family_id' => $family->id,
             'user_id' => $user->id,
+            'account_id' => $account->id,
             'category_id' => $foodCat->id,
             'type' => 'expense',
             'amount' => 20000,
@@ -175,6 +191,7 @@ class TransactionTest extends TestCase
         Transaction::create([
             'family_id' => $family->id,
             'user_id' => $user->id,
+            'account_id' => $account->id,
             'category_id' => $utilityCat->id,
             'type' => 'expense',
             'amount' => 300000,
@@ -186,6 +203,7 @@ class TransactionTest extends TestCase
         Transaction::create([
             'family_id' => $family->id,
             'user_id' => $user->id,
+            'account_id' => $account->id,
             'category_id' => $salaryCat->id,
             'type' => 'income',
             'amount' => 5000000,
@@ -218,9 +236,9 @@ class TransactionTest extends TestCase
         ]);
     }
 
-    public function test_user_can_create_transaction_with_valid_category(): void
+    public function test_user_can_create_transaction_with_valid_category_and_account(): void
     {
-        [$family, $user] = $this->createFamilyWithUser('Create Family', 'TXCRE001', 'creator');
+        [$family, $user, $account] = $this->createFamilyWithUser('Create Family', 'TXCRE001', 'creator');
 
         $category = Category::create([
             'family_id' => $family->id,
@@ -230,6 +248,7 @@ class TransactionTest extends TestCase
         ]);
 
         $response = $this->actingAs($user)->post('/transactions', [
+            'account_id' => $account->id,
             'type' => 'expense',
             'category_id' => $category->id,
             'amount' => '150000.50',
@@ -243,6 +262,7 @@ class TransactionTest extends TestCase
         $this->assertDatabaseHas('transactions', [
             'family_id' => $family->id,
             'user_id' => $user->id,
+            'account_id' => $account->id,
             'category_id' => $category->id,
             'type' => 'expense',
             'amount' => '150000.50',
@@ -251,14 +271,30 @@ class TransactionTest extends TestCase
         ]);
     }
 
-    public function test_store_rejects_cross_family_or_mismatched_type_category(): void
+    public function test_store_rejects_cross_family_or_mismatched_type_category_and_invalid_account(): void
     {
-        [$familyA, $userA] = $this->createFamilyWithUser('Store Alpha', 'TXSTA001', 'storea');
-        [$familyB] = $this->createFamilyWithUser('Store Beta', 'TXSTB002', 'storeb');
+        [$familyA, $userA, $accountA] = $this->createFamilyWithUser('Store Alpha', 'TXSTA001', 'storea');
+        [$familyB, , $accountB] = $this->createFamilyWithUser('Store Beta', 'TXSTB002', 'storeb');
+
+        $inactiveAccount = Account::create([
+            'family_id' => $familyA->id,
+            'name' => 'Inactive Wallet',
+            'account_type' => 'ewallet',
+            'initial_balance' => 0,
+            'is_default' => false,
+            'is_active' => false,
+        ]);
 
         $otherFamilyCat = Category::create([
             'family_id' => $familyB->id,
             'name' => 'Beta Only Category',
+            'type' => 'expense',
+            'is_active' => true,
+        ]);
+
+        $expenseCat = Category::create([
+            'family_id' => $familyA->id,
+            'name' => 'Alpha Expense Category',
             'type' => 'expense',
             'is_active' => true,
         ]);
@@ -274,6 +310,7 @@ class TransactionTest extends TestCase
         $crossResponse = $this->actingAs($userA)
             ->from('/transactions')
             ->post('/transactions', [
+                'account_id' => $accountA->id,
                 'type' => 'expense',
                 'category_id' => $otherFamilyCat->id,
                 'amount' => 50000,
@@ -288,6 +325,7 @@ class TransactionTest extends TestCase
         $mismatchResponse = $this->actingAs($userA)
             ->from('/transactions')
             ->post('/transactions', [
+                'account_id' => $accountA->id,
                 'type' => 'expense',
                 'category_id' => $incomeCat->id,
                 'amount' => 50000,
@@ -297,6 +335,32 @@ class TransactionTest extends TestCase
 
         $mismatchResponse->assertRedirect('/transactions');
         $mismatchResponse->assertSessionHasErrors('category_id');
+
+        // Cross-family account rejected
+        $crossAccountResponse = $this->actingAs($userA)
+            ->from('/transactions')
+            ->post('/transactions', [
+                'account_id' => $accountB->id,
+                'type' => 'expense',
+                'category_id' => $expenseCat->id,
+                'amount' => 50000,
+                'transaction_date' => '2026-03-10',
+                'description' => 'Cross family account attempt',
+            ]);
+        $crossAccountResponse->assertSessionHasErrors('account_id');
+
+        // Inactive account rejected
+        $inactiveAccountResponse = $this->actingAs($userA)
+            ->from('/transactions')
+            ->post('/transactions', [
+                'account_id' => $inactiveAccount->id,
+                'type' => 'expense',
+                'category_id' => $expenseCat->id,
+                'amount' => 50000,
+                'transaction_date' => '2026-03-10',
+                'description' => 'Inactive account attempt',
+            ]);
+        $inactiveAccountResponse->assertSessionHasErrors('account_id');
 
         $this->assertDatabaseMissing('transactions', [
             'family_id' => $familyA->id,
@@ -310,7 +374,16 @@ class TransactionTest extends TestCase
 
     public function test_user_can_update_own_family_transaction(): void
     {
-        [$family, $user] = $this->createFamilyWithUser('Update Family', 'TXUPD001', 'updater');
+        [$family, $user, $account] = $this->createFamilyWithUser('Update Family', 'TXUPD001', 'updater');
+
+        $secondAccount = Account::create([
+            'family_id' => $family->id,
+            'name' => 'Cash Wallet',
+            'account_type' => 'cash',
+            'initial_balance' => 0,
+            'is_default' => false,
+            'is_active' => true,
+        ]);
 
         $expenseCat = Category::create([
             'family_id' => $family->id,
@@ -329,6 +402,7 @@ class TransactionTest extends TestCase
         $transaction = Transaction::create([
             'family_id' => $family->id,
             'user_id' => $user->id,
+            'account_id' => $account->id,
             'category_id' => $expenseCat->id,
             'type' => 'expense',
             'amount' => 45000,
@@ -340,6 +414,7 @@ class TransactionTest extends TestCase
         $response = $this->actingAs($user)
             ->from('/transactions')
             ->put('/transactions/' . $transaction->id, [
+                'account_id' => $secondAccount->id,
                 'type' => 'income',
                 'category_id' => $incomeCat->id,
                 'amount' => 95000,
@@ -352,6 +427,7 @@ class TransactionTest extends TestCase
 
         $this->assertDatabaseHas('transactions', [
             'id' => $transaction->id,
+            'account_id' => $secondAccount->id,
             'type' => 'income',
             'category_id' => $incomeCat->id,
             'amount' => '95000.00',
@@ -361,8 +437,8 @@ class TransactionTest extends TestCase
 
     public function test_user_cannot_update_other_family_transaction(): void
     {
-        [$familyA, $userA] = $this->createFamilyWithUser('Own Family', 'TXOWN001', 'own');
-        [$familyB, $userB] = $this->createFamilyWithUser('Other Family', 'TXOTH002', 'other');
+        [$familyA, $userA, $accountA] = $this->createFamilyWithUser('Own Family', 'TXOWN001', 'own');
+        [$familyB, $userB, $accountB] = $this->createFamilyWithUser('Other Family', 'TXOTH002', 'other');
 
         $catA = Category::create([
             'family_id' => $familyA->id,
@@ -381,6 +457,7 @@ class TransactionTest extends TestCase
         $otherTransaction = Transaction::create([
             'family_id' => $familyB->id,
             'user_id' => $userB->id,
+            'account_id' => $accountB->id,
             'category_id' => $catB->id,
             'type' => 'expense',
             'amount' => 120000,
@@ -390,6 +467,7 @@ class TransactionTest extends TestCase
         ]);
 
         $response = $this->actingAs($userA)->put('/transactions/' . $otherTransaction->id, [
+            'account_id' => $accountA->id,
             'type' => 'expense',
             'category_id' => $catA->id,
             'amount' => 1000,
@@ -408,7 +486,7 @@ class TransactionTest extends TestCase
 
     public function test_user_can_soft_delete_own_family_transaction(): void
     {
-        [$family, $user] = $this->createFamilyWithUser('Delete Family', 'TXDEL001', 'deleter');
+        [$family, $user, $account] = $this->createFamilyWithUser('Delete Family', 'TXDEL001', 'deleter');
 
         $category = Category::create([
             'family_id' => $family->id,
@@ -420,6 +498,7 @@ class TransactionTest extends TestCase
         $transaction = Transaction::create([
             'family_id' => $family->id,
             'user_id' => $user->id,
+            'account_id' => $account->id,
             'category_id' => $category->id,
             'type' => 'expense',
             'amount' => 30000,
@@ -444,7 +523,7 @@ class TransactionTest extends TestCase
     public function test_user_cannot_delete_other_family_transaction(): void
     {
         [, $userA] = $this->createFamilyWithUser('Delete Alpha', 'TXDLA001', 'dela');
-        [$familyB, $userB] = $this->createFamilyWithUser('Delete Beta', 'TXDLB002', 'delb');
+        [$familyB, $userB, $accountB] = $this->createFamilyWithUser('Delete Beta', 'TXDLB002', 'delb');
 
         $catB = Category::create([
             'family_id' => $familyB->id,
@@ -456,6 +535,7 @@ class TransactionTest extends TestCase
         $otherTransaction = Transaction::create([
             'family_id' => $familyB->id,
             'user_id' => $userB->id,
+            'account_id' => $accountB->id,
             'category_id' => $catB->id,
             'type' => 'expense',
             'amount' => 65000,
@@ -472,5 +552,76 @@ class TransactionTest extends TestCase
         $this->assertNotNull($fresh);
         $this->assertFalse($fresh->is_deleted);
         $this->assertNull($fresh->deleted_at);
+    }
+
+    public function test_index_filters_by_account_id_and_transfer_type_and_blocks_transfer_edit(): void
+    {
+        [$family, $user, $bank] = $this->createFamilyWithUser('Transfer Filter Family', 'TXTRF001', 'txtrf');
+
+        $wallet = Account::create([
+            'family_id' => $family->id,
+            'name' => 'GoPay',
+            'account_type' => 'ewallet',
+            'initial_balance' => 0,
+            'is_default' => false,
+            'is_active' => true,
+        ]);
+
+        $foodCat = Category::create([
+            'family_id' => $family->id,
+            'name' => 'Lunch',
+            'type' => 'expense',
+            'is_active' => true,
+        ]);
+
+        $transfer = Transaction::create([
+            'family_id' => $family->id,
+            'user_id' => $user->id,
+            'account_id' => $bank->id,
+            'transfer_account_id' => $wallet->id,
+            'category_id' => null,
+            'type' => 'transfer',
+            'amount' => 250000,
+            'description' => 'Top Up GoPay',
+            'transaction_date' => '2026-03-11',
+            'is_deleted' => false,
+        ]);
+
+        Transaction::create([
+            'family_id' => $family->id,
+            'user_id' => $user->id,
+            'account_id' => $bank->id,
+            'category_id' => $foodCat->id,
+            'type' => 'expense',
+            'amount' => 40000,
+            'description' => 'Bank Meal',
+            'transaction_date' => '2026-03-11',
+            'is_deleted' => false,
+        ]);
+
+        // Filter by wallet account_id (matches transfer_account_id)
+        $byAccount = $this->actingAs($user)->get('/transactions?account_id=' . $wallet->id);
+        $byAccount->assertStatus(200);
+        $byAccount->assertViewHas('transactions', function (LengthAwarePaginator $transactions) use ($transfer): bool {
+            return $transactions->total() === 1 && $transactions->first()->id === $transfer->id;
+        });
+
+        // Filter by type=transfer
+        $byType = $this->actingAs($user)->get('/transactions?type=transfer');
+        $byType->assertStatus(200);
+        $byType->assertViewHas('transactions', function (LengthAwarePaginator $transactions) use ($transfer): bool {
+            return $transactions->total() === 1 && $transactions->first()->id === $transfer->id;
+        });
+
+        // Updating a transfer directly is rejected with 422
+        $editTransfer = $this->actingAs($user)->put('/transactions/' . $transfer->id, [
+            'account_id' => $bank->id,
+            'type' => 'expense',
+            'category_id' => $foodCat->id,
+            'amount' => 10000,
+            'transaction_date' => '2026-03-11',
+            'description' => 'Attempt to convert transfer',
+        ]);
+        $editTransfer->assertStatus(422);
     }
 }

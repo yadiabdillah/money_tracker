@@ -18,6 +18,8 @@ class Category extends Model
         'family_id',
         'name',
         'type',
+        'icon',
+        'color',
         'is_active',
     ];
 
@@ -76,5 +78,13 @@ class Category extends Model
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_active', true);
+    }
+
+    /**
+     * Determine if the category is a global system category.
+     */
+    public function isSystem(): bool
+    {
+        return $this->family_id === null;
     }
 }

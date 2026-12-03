@@ -17,6 +17,8 @@ class Transaction extends Model
     protected $fillable = [
         'family_id',
         'user_id',
+        'account_id',
+        'transfer_account_id',
         'category_id',
         'type',
         'amount',
@@ -56,6 +58,22 @@ class Transaction extends Model
     }
 
     /**
+     * Source or primary Account for this transaction.
+     */
+    public function account(): BelongsTo
+    {
+        return $this->belongsTo(Account::class, 'account_id');
+    }
+
+    /**
+     * Destination Account for transfer transactions.
+     */
+    public function transferAccount(): BelongsTo
+    {
+        return $this->belongsTo(Account::class, 'transfer_account_id');
+    }
+
+    /**
      * Scope transactions for a specific family.
      */
     public function scopeForFamily(Builder $query, int $familyId): Builder
@@ -85,6 +103,14 @@ class Transaction extends Model
     public function scopeIncomes(Builder $query): Builder
     {
         return $query->where('type', 'income');
+    }
+
+    /**
+     * Scope transfer transactions.
+     */
+    public function scopeTransfers(Builder $query): Builder
+    {
+        return $query->where('type', 'transfer');
     }
 
     /**

@@ -190,6 +190,10 @@ body {
     padding: 1.5rem;
 }
 
+.min-w-0 {
+    min-width: 0 !important;
+}
+
 .kpi-icon {
     width: 48px;
     height: 48px;

@@ -43,6 +43,14 @@ class Family extends Model
     }
 
     /**
+     * Family has many financial accounts.
+     */
+    public function accounts(): HasMany
+    {
+        return $this->hasMany(Account::class);
+    }
+
+    /**
      * Generate an alphanumeric invite code.
      */
     public static function generateInviteCode(): string

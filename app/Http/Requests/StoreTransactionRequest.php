@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Account;
 use App\Models\Category;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -23,6 +24,21 @@ class StoreTransactionRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'account_id' => [
+                'required',
+                'integer',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    $exists = Account::query()
+                        ->where('id', (int) $value)
+                        ->forFamily((int) $this->user()?->family_id)
+                        ->active()
+                        ->exists();
+
+                    if (!$exists) {
+                        $fail('The selected account is invalid or inactive for your family.');
+                    }
+                },
+            ],
             'type' => ['required', 'in:income,expense'],
             'category_id' => [
                 'required',

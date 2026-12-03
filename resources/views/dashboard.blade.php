@@ -96,6 +96,59 @@
             </div>
         </div>
 
+        <!-- Account Balances Strip -->
+        <div class="card border-0 shadow-sm mb-4" id="dashboard-account-balances">
+            <div class="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between gap-2">
+                <div>
+                    <h5 class="card-title fw-bold mb-0">Account Balances</h5>
+                    <small class="text-muted">Active family accounts &amp; live balances</small>
+                </div>
+                <a href="{{ route('accounts.index') }}" class="btn btn-sm btn-outline-primary">
+                    Manage Accounts
+                </a>
+            </div>
+            <div class="card-body">
+                @if (($accounts ?? collect())->isEmpty())
+                    <div class="text-center py-3 text-muted small">
+                        No active accounts found. <a href="{{ route('accounts.index') }}">Create an account</a> to get started.
+                    </div>
+                @else
+                    @php
+                        $accountTypeBadges = [
+                            'bank' => ['label' => 'Bank', 'icon' => 'bi-bank', 'badge' => 'bg-primary-subtle text-primary border border-primary-subtle'],
+                            'ewallet' => ['label' => 'E-Wallet', 'icon' => 'bi-phone', 'badge' => 'bg-info-subtle text-info-emphasis border border-info-subtle'],
+                            'cash' => ['label' => 'Cash', 'icon' => 'bi-cash-stack', 'badge' => 'bg-success-subtle text-success border border-success-subtle'],
+                        ];
+                    @endphp
+                    <div class="row g-3">
+                        @foreach ($accounts as $account)
+                            @php
+                                $accMeta = $accountTypeBadges[$account->account_type] ?? $accountTypeBadges['bank'];
+                                $accBalance = (float) ($account->live_balance ?? $account->initial_balance ?? 0);
+                            @endphp
+                            <div class="col-12 col-sm-6 col-lg-4 col-xl-3">
+                                <div class="border rounded-3 p-3 h-100 bg-light bg-opacity-50" data-dashboard-account-id="{{ $account->id }}">
+                                    <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                                        <span class="d-inline-flex align-items-center gap-1 fw-semibold text-dark text-truncate">
+                                            <i class="bi {{ $accMeta['icon'] }} text-primary"></i>
+                                            <span class="text-truncate">{{ $account->name }}</span>
+                                        </span>
+                                        <span class="badge {{ $accMeta['badge'] }} flex-shrink-0">{{ $accMeta['label'] }}</span>
+                                    </div>
+                                    <div class="h5 fw-bold {{ $accBalance >= 0 ? 'text-dark' : 'text-danger' }} mb-0 text-truncate">
+                                        Rp {{ number_format($accBalance, 0, ',', '.') }}
+                                    </div>
+                                    @if ($account->is_default)
+                                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle mt-2">Default</span>
+                                    @endif
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+        </div>
+
         <!-- Row 2: Charts -->
         <div class="row g-3 g-md-4 mb-4">
             <div class="col-12 col-lg-8">
@@ -206,23 +259,46 @@
                                     </thead>
                                     <tbody>
                                         @foreach ($recent_transactions as $transaction)
+                                            @php
+                                                $isTransfer = $transaction->type === 'transfer';
+                                                $transferLabel = ($transaction->account->name ?? 'Unknown') . ' → ' . ($transaction->transferAccount->name ?? 'Unknown');
+                                                $amountSign = $transaction->type === 'income' ? '+' : ($transaction->type === 'expense' ? '-' : '');
+                                                $amountClass = match ($transaction->type) {
+                                                    'income' => 'text-success',
+                                                    'transfer' => 'text-secondary',
+                                                    default => 'text-danger',
+                                                };
+                                            @endphp
                                             <tr>
                                                 <td class="ps-3 text-nowrap small text-muted">
                                                     {{ \Carbon\Carbon::parse($transaction->transaction_date)->format('d M Y') }}
                                                 </td>
                                                 <td>
-                                                    <span class="badge bg-light text-dark border">
-                                                        {{ $transaction->category->name ?? 'Uncategorized' }}
-                                                    </span>
+                                                    @if ($isTransfer)
+                                                        <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">
+                                                            Transfer
+                                                        </span>
+                                                    @else
+                                                        <span class="badge bg-light text-dark border">
+                                                            {{ $transaction->category->name ?? 'Uncategorized' }}
+                                                        </span>
+                                                    @endif
                                                 </td>
                                                 <td class="text-truncate" style="max-width: 240px;">
-                                                    {{ $transaction->description ?: '-' }}
+                                                    @if ($isTransfer)
+                                                        <span class="small fw-medium text-dark">{{ $transferLabel }}</span>
+                                                        @if ($transaction->description)
+                                                            <span class="text-muted small"> — {{ $transaction->description }}</span>
+                                                        @endif
+                                                    @else
+                                                        {{ $transaction->description ?: '-' }}
+                                                    @endif
                                                 </td>
                                                 <td class="small text-muted text-nowrap">
                                                     {{ $transaction->user->name ?? 'Unknown' }}
                                                 </td>
-                                                <td class="text-end pe-3 fw-semibold text-nowrap {{ $transaction->type === 'income' ? 'text-success' : 'text-danger' }}">
-                                                    {{ $transaction->type === 'income' ? '+' : '-' }}Rp {{ number_format((float) $transaction->amount, 0, ',', '.') }}
+                                                <td class="text-end pe-3 fw-semibold text-nowrap {{ $amountClass }}">
+                                                    {{ $amountSign }}Rp {{ number_format((float) $transaction->amount, 0, ',', '.') }}
                                                 </td>
                                             </tr>
                                         @endforeach

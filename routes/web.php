@@ -1,7 +1,9 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\TransactionController;
 
@@ -37,4 +39,16 @@ Route::middleware('auth')->group(function () {
 
     Route::resource('transactions', TransactionController::class)
         ->only(['index', 'store', 'update', 'destroy']);
+
+    Route::resource('categories', CategoryController::class)
+        ->only(['index', 'store', 'update', 'destroy']);
+    Route::patch('/categories/{category}/toggle', [CategoryController::class, 'toggle'])
+        ->name('categories.toggle');
+
+    Route::resource('accounts', AccountController::class)
+        ->only(['index', 'store', 'update', 'destroy']);
+    Route::patch('/accounts/{account}/toggle', [AccountController::class, 'toggle'])
+        ->name('accounts.toggle');
+    Route::post('/accounts/transfer', [AccountController::class, 'transfer'])
+        ->name('accounts.transfer');
 });

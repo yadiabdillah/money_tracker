@@ -24,9 +24,12 @@ class TransactionController extends Controller
         $filters = [
             'start_date' => is_string($request->query('start_date')) ? trim($request->query('start_date')) : '',
             'end_date' => is_string($request->query('end_date')) ? trim($request->query('end_date')) : '',
-            'type' => in_array($request->query('type'), ['income', 'expense'], true) ? $request->query('type') : '',
+            'type' => in_array($request->query('type'), ['income', 'expense', 'transfer'], true) ? $request->query('type') : '',
             'category_id' => is_numeric($request->query('category_id')) && (int) $request->query('category_id') > 0
                 ? (int) $request->query('category_id')
+                : '',
+            'account_id' => is_numeric($request->query('account_id')) && (int) $request->query('account_id') > 0
+                ? (int) $request->query('account_id')
                 : '',
             'search' => is_string($request->query('search')) ? trim($request->query('search')) : '',
         ];
@@ -35,8 +38,9 @@ class TransactionController extends Controller
         $transactions = $this->transactionService->getPaginatedTransactions($user, $filters);
         $summary = $this->transactionService->getFilteredSummary($user, $filters);
         $categories = $this->transactionService->getAccessibleCategories($user);
+        $accounts = $this->transactionService->getAccessibleAccounts($user);
 
-        return view('transactions.index', compact('user', 'transactions', 'summary', 'categories', 'filters'));
+        return view('transactions.index', compact('user', 'transactions', 'summary', 'categories', 'accounts', 'filters'));
     }
 
     /**

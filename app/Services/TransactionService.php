@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Account;
 use App\Models\Category;
 use App\Models\Transaction;
 use App\Models\User;
@@ -22,7 +23,7 @@ class TransactionService
             return new LengthAwarePaginator([], 0, $perPage);
         }
 
-        $query = Transaction::with(['category', 'user'])
+        $query = Transaction::with(['category', 'user', 'account', 'transferAccount'])
             ->forFamily((int) $user->family_id)
             ->notDeleted();
 
@@ -86,6 +87,22 @@ class TransactionService
     }
 
     /**
+     * Retrieve active accounts belonging to the authenticated user's family.
+     */
+    public function getAccessibleAccounts(User $user): Collection
+    {
+        if (!$user->family_id) {
+            return new Collection();
+        }
+
+        return Account::forFamily((int) $user->family_id)
+            ->active()
+            ->orderByDesc('is_default')
+            ->orderBy('name')
+            ->get(['id', 'family_id', 'name', 'account_type', 'is_default']);
+    }
+
+    /**
      * Create a new transaction scoped to the authenticated user's family.
      */
     public function createTransaction(User $user, array $data): Transaction
@@ -95,6 +112,8 @@ class TransactionService
         return Transaction::create([
             'family_id' => (int) $user->family_id,
             'user_id' => (int) $user->id,
+            'account_id' => (int) $data['account_id'],
+            'transfer_account_id' => null,
             'type' => $data['type'],
             'category_id' => (int) $data['category_id'],
             'amount' => $data['amount'],
@@ -111,7 +130,12 @@ class TransactionService
     {
         $this->ensureTransactionAccessible($user, $transaction);
 
+        if ($transaction->type === 'transfer') {
+            abort(422, 'Transfers cannot be edited directly. Delete the transfer and create a new one.');
+        }
+
         $transaction->fill([
+            'account_id' => (int) $data['account_id'],
             'type' => $data['type'],
             'category_id' => (int) $data['category_id'],
             'amount' => $data['amount'],
@@ -167,13 +191,22 @@ class TransactionService
         }
 
         $type = $filters['type'] ?? null;
-        if (in_array($type, ['income', 'expense'], true)) {
+        if (in_array($type, ['income', 'expense', 'transfer'], true)) {
             $query->where('type', $type);
         }
 
         $categoryId = $filters['category_id'] ?? null;
         if (is_numeric($categoryId) && (int) $categoryId > 0) {
             $query->where('category_id', (int) $categoryId);
+        }
+
+        $accountId = $filters['account_id'] ?? null;
+        if (is_numeric($accountId) && (int) $accountId > 0) {
+            $targetAccountId = (int) $accountId;
+            $query->where(function (Builder $q) use ($targetAccountId): void {
+                $q->where('account_id', $targetAccountId)
+                    ->orWhere('transfer_account_id', $targetAccountId);
+            });
         }
 
         $search = isset($filters['search']) && is_string($filters['search'])
@@ -184,7 +217,9 @@ class TransactionService
             $term = '%' . addcslashes($search, '%_\\') . '%';
             $query->where(function (Builder $q) use ($term): void {
                 $q->where('description', 'like', $term)
-                    ->orWhereHas('category', fn (Builder $cq) => $cq->where('name', 'like', $term));
+                    ->orWhereHas('category', fn (Builder $cq) => $cq->where('name', 'like', $term))
+                    ->orWhereHas('account', fn (Builder $aq) => $aq->where('name', 'like', $term))
+                    ->orWhereHas('transferAccount', fn (Builder $tq) => $tq->where('name', 'like', $term));
             });
         }
     }

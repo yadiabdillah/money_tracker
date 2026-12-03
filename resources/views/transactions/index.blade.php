@@ -89,26 +89,39 @@
         <div class="card border-0 shadow-sm mb-4">
             <div class="card-body">
                 <form method="GET" action="{{ route('transactions.index') }}" id="transactions-filter-form" class="row g-2 g-md-3 align-items-end">
-                    <div class="col-12 col-md-4 col-xl-2">
+                    <div class="col-12 col-md-6 col-xl-3">
                         <label for="filter-search" class="form-label small fw-semibold text-muted mb-1">Search</label>
                         <input type="text"
                                name="search"
                                id="filter-search"
                                class="form-control form-control-sm"
-                               placeholder="Search description or category..."
+                               placeholder="Search description, category, or account..."
                                value="{{ $filters['search'] ?? '' }}">
                     </div>
 
-                    <div class="col-6 col-md-4 col-xl-2">
+                    <div class="col-6 col-md-3 col-xl-3">
+                        <label for="filter-account-id" class="form-label small fw-semibold text-muted mb-1">Account</label>
+                        <select name="account_id" id="filter-account-id" class="form-select form-select-sm">
+                            <option value="">All Accounts</option>
+                            @foreach (($accounts ?? collect()) as $account)
+                                <option value="{{ $account->id }}" @selected((string) ($filters['account_id'] ?? '') === (string) $account->id)>
+                                    {{ $account->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="col-6 col-md-3 col-xl-3">
                         <label for="filter-type" class="form-label small fw-semibold text-muted mb-1">Type</label>
                         <select name="type" id="filter-type" class="form-select form-select-sm">
                             <option value="">All Types</option>
                             <option value="income" @selected(($filters['type'] ?? '') === 'income')>Income</option>
                             <option value="expense" @selected(($filters['type'] ?? '') === 'expense')>Expense</option>
+                            <option value="transfer" @selected(($filters['type'] ?? '') === 'transfer')>Transfer</option>
                         </select>
                     </div>
 
-                    <div class="col-6 col-md-4 col-xl-2">
+                    <div class="col-12 col-md-4 col-xl-3">
                         <label for="filter-category-id" class="form-label small fw-semibold text-muted mb-1">Category</label>
                         <select name="category_id" id="filter-category-id" class="form-select form-select-sm">
                             <option value="">All Categories</option>
@@ -120,7 +133,7 @@
                         </select>
                     </div>
 
-                    <div class="col-6 col-md-4 col-xl-2">
+                    <div class="col-6 col-md-4 col-xl-3">
                         <label for="filter-start-date" class="form-label small fw-semibold text-muted mb-1">Start Date</label>
                         <input type="date"
                                name="start_date"
@@ -129,7 +142,7 @@
                                value="{{ $filters['start_date'] ?? '' }}">
                     </div>
 
-                    <div class="col-6 col-md-4 col-xl-2">
+                    <div class="col-6 col-md-4 col-xl-3">
                         <label for="filter-end-date" class="form-label small fw-semibold text-muted mb-1">End Date</label>
                         <input type="date"
                                name="end_date"
@@ -210,6 +223,7 @@
                             <thead class="table-light">
                                 <tr>
                                     <th scope="col" class="ps-3">Date</th>
+                                    <th scope="col">Account</th>
                                     <th scope="col">Category</th>
                                     <th scope="col">Description</th>
                                     <th scope="col">Member</th>
@@ -223,19 +237,53 @@
                                     @php
                                         $formattedDate = \Carbon\Carbon::parse($transaction->transaction_date)->format('d M Y');
                                         $rawDate = \Carbon\Carbon::parse($transaction->transaction_date)->format('Y-m-d');
-                                        $categoryName = $transaction->category->name ?? 'Uncategorized';
-                                        $amountSign = $transaction->type === 'income' ? '+' : '-';
+                                        $isTransfer = $transaction->type === 'transfer';
+                                        $fromAccountName = $transaction->account->name ?? 'Unknown';
+                                        $toAccountName = $transaction->transferAccount->name ?? 'Unknown';
+                                        $categoryName = $isTransfer ? 'Transfer' : ($transaction->category->name ?? 'Uncategorized');
+                                        $amountSign = $transaction->type === 'income' ? '+' : ($transaction->type === 'expense' ? '-' : '');
                                         $formattedAmount = $amountSign . 'Rp ' . number_format((float) $transaction->amount, 0, ',', '.');
-                                        $deleteSummary = $categoryName . ' — ' . $formattedAmount . ' (' . $formattedDate . ')';
+                                        $typeBadgeClass = match ($transaction->type) {
+                                            'income' => 'bg-success-subtle text-success border border-success-subtle',
+                                            'transfer' => 'bg-info-subtle text-info-emphasis border border-info-subtle',
+                                            default => 'bg-danger-subtle text-danger border border-danger-subtle',
+                                        };
+                                        $amountColorClass = match ($transaction->type) {
+                                            'income' => 'text-success',
+                                            'transfer' => 'text-secondary',
+                                            default => 'text-danger',
+                                        };
+                                        $deleteSummary = $isTransfer
+                                            ? ($fromAccountName . ' → ' . $toAccountName . ' — ' . $formattedAmount . ' (' . $formattedDate . ')')
+                                            : ($categoryName . ' — ' . $formattedAmount . ' (' . $formattedDate . ')');
                                     @endphp
                                     <tr>
                                         <td class="ps-3 text-nowrap small text-muted">
                                             {{ $formattedDate }}
                                         </td>
+                                        <td class="text-nowrap">
+                                            @if ($isTransfer)
+                                                <span class="small fw-medium text-dark">
+                                                    {{ $fromAccountName }}
+                                                    <i class="bi bi-arrow-right text-muted mx-1"></i>
+                                                    {{ $toAccountName }}
+                                                </span>
+                                            @else
+                                                <span class="badge bg-light text-dark border">
+                                                    {{ $fromAccountName }}
+                                                </span>
+                                            @endif
+                                        </td>
                                         <td>
-                                            <span class="badge bg-light text-dark border">
-                                                {{ $categoryName }}
-                                            </span>
+                                            @if ($isTransfer)
+                                                <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">
+                                                    Transfer
+                                                </span>
+                                            @else
+                                                <span class="badge bg-light text-dark border">
+                                                    {{ $categoryName }}
+                                                </span>
+                                            @endif
                                         </td>
                                         <td class="text-truncate" style="max-width: 260px;">
                                             {{ $transaction->description ?: '-' }}
@@ -244,27 +292,30 @@
                                             {{ $transaction->user->name ?? 'Unknown' }}
                                         </td>
                                         <td class="text-nowrap">
-                                            <span class="badge {{ $transaction->type === 'income' ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-danger-subtle text-danger border border-danger-subtle' }}">
+                                            <span class="badge {{ $typeBadgeClass }}">
                                                 {{ ucfirst($transaction->type) }}
                                             </span>
                                         </td>
-                                        <td class="text-end fw-semibold text-nowrap {{ $transaction->type === 'income' ? 'text-success' : 'text-danger' }}">
+                                        <td class="text-end fw-semibold text-nowrap {{ $amountColorClass }}">
                                             {{ $formattedAmount }}
                                         </td>
                                         <td class="text-end pe-3 text-nowrap">
                                             <div class="d-inline-flex align-items-center gap-1">
-                                                <button type="button"
-                                                        class="btn btn-sm btn-outline-secondary btn-edit-transaction"
-                                                        title="Edit transaction"
-                                                        aria-label="Edit transaction"
-                                                        data-action="{{ route('transactions.update', $transaction) }}"
-                                                        data-type="{{ $transaction->type }}"
-                                                        data-category-id="{{ $transaction->category_id }}"
-                                                        data-amount="{{ number_format((float) $transaction->amount, 2, '.', '') }}"
-                                                        data-date="{{ $rawDate }}"
-                                                        data-description="{{ $transaction->description ?? '' }}">
-                                                    <i class="bi bi-pencil"></i>
-                                                </button>
+                                                @if (!$isTransfer)
+                                                    <button type="button"
+                                                            class="btn btn-sm btn-outline-secondary btn-edit-transaction"
+                                                            title="Edit transaction"
+                                                            aria-label="Edit transaction"
+                                                            data-action="{{ route('transactions.update', $transaction) }}"
+                                                            data-type="{{ $transaction->type }}"
+                                                            data-account-id="{{ $transaction->account_id }}"
+                                                            data-category-id="{{ $transaction->category_id }}"
+                                                            data-amount="{{ number_format((float) $transaction->amount, 2, '.', '') }}"
+                                                            data-date="{{ $rawDate }}"
+                                                            data-description="{{ $transaction->description ?? '' }}">
+                                                        <i class="bi bi-pencil"></i>
+                                                    </button>
+                                                @endif
                                                 <button type="button"
                                                         class="btn btn-sm btn-outline-danger btn-delete-transaction"
                                                         title="Delete transaction"
@@ -305,6 +356,18 @@
                     </div>
 
                     <div class="modal-body">
+                        <div class="mb-3">
+                            <label for="tx-account-id" class="form-label fw-semibold small">Account <span class="text-danger">*</span></label>
+                            <select name="account_id" id="tx-account-id" class="form-select" required>
+                                <option value="">Select account...</option>
+                                @foreach (($accounts ?? collect()) as $account)
+                                    <option value="{{ $account->id }}" data-default="{{ $account->is_default ? '1' : '0' }}" @selected($account->is_default)>
+                                        {{ $account->name }} ({{ ucfirst($account->account_type) }})
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+
                         <div class="mb-3">
                             <label for="tx-type" class="form-label fw-semibold small">Type <span class="text-danger">*</span></label>
                             <select name="type" id="tx-type" class="form-select" required>

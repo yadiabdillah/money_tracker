@@ -51,6 +51,14 @@
                             <span class="sidebar-nav-text">Transactions</span>
                         </a>
                     </li>
+                    <li class="nav-item">
+                        <a href="{{ route('accounts.index') }}"
+                           class="nav-link d-flex align-items-center gap-2 {{ request()->routeIs('accounts.*') ? 'active' : '' }}"
+                           title="Accounts">
+                            <i class="bi bi-bank"></i>
+                            <span class="sidebar-nav-text">Accounts</span>
+                        </a>
+                    </li>
                 </ul>
 
                 <div class="sidebar-section-label text-uppercase small fw-semibold px-3 mb-2">Analytics</div>
@@ -73,16 +81,11 @@
                 <div class="sidebar-section-label text-uppercase small fw-semibold px-3 mb-2">Workspace</div>
                 <ul class="nav nav-pills flex-column gap-1">
                     <li class="nav-item">
-                        <a href="#"
-                           class="nav-link d-flex align-items-center justify-content-between disabled"
-                           aria-disabled="true"
-                           tabindex="-1"
-                           title="Categories (Coming Soon)">
-                            <span class="d-flex align-items-center gap-2">
-                                <i class="bi bi-tags"></i>
-                                <span class="sidebar-nav-text">Categories</span>
-                            </span>
-                            <span class="badge bg-secondary bg-opacity-25 text-light sidebar-badge">Soon</span>
+                        <a href="{{ route('categories.index') }}"
+                           class="nav-link d-flex align-items-center gap-2 {{ request()->routeIs('categories.*') ? 'active' : '' }}"
+                           title="Categories">
+                            <i class="bi bi-tags"></i>
+                            <span class="sidebar-nav-text">Categories</span>
                         </a>
                     </li>
                     <li class="nav-item">

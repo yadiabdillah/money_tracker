@@ -263,6 +263,8 @@ document.addEventListener('DOMContentLoaded', () => {
     initCopyInvite();
     initDashboardCharts();
     initTransactionsPage();
+    initCategoriesPage();
+    initAccountsPage();
 });
 
 function getTodayIsoDate() {
@@ -283,6 +285,7 @@ function initTransactionsPage() {
 
     const addBtn = document.getElementById('add-transaction-btn');
     const methodInput = document.getElementById('tx-method-input');
+    const accountSelect = document.getElementById('tx-account-id');
     const typeSelect = document.getElementById('tx-type');
     const categorySelect = document.getElementById('tx-category-id');
     const amountInput = document.getElementById('tx-amount');
@@ -294,6 +297,19 @@ function initTransactionsPage() {
     const storeUrl = (addBtn && addBtn.dataset.storeUrl) || transactionForm.getAttribute('action') || '';
 
     const transactionModal = bootstrap.Modal.getOrCreateInstance(transactionModalEl);
+
+    const selectDefaultAccount = () => {
+        if (!accountSelect) {
+            return;
+        }
+        const defaultOption = Array.from(accountSelect.options).find((opt) => opt.dataset.default === '1');
+        if (defaultOption) {
+            accountSelect.value = defaultOption.value;
+        } else {
+            const firstAccount = Array.from(accountSelect.options).find((opt) => opt.value !== '');
+            accountSelect.value = firstAccount ? firstAccount.value : '';
+        }
+    };
 
     const filterCategoriesByType = (selectedType) => {
         if (!categorySelect) {
@@ -346,6 +362,7 @@ function initTransactionsPage() {
         if (modalTitleEl) {
             modalTitleEl.textContent = 'Add Transaction';
         }
+        selectDefaultAccount();
         if (typeSelect) {
             typeSelect.value = 'expense';
             filterCategoriesByType(typeSelect.value);
@@ -369,6 +386,7 @@ function initTransactionsPage() {
         resetSubmitButton();
 
         const actionUrl = triggerBtn.dataset.action || '';
+        const accountId = triggerBtn.dataset.accountId || '';
         const type = triggerBtn.dataset.type || 'expense';
         const categoryId = triggerBtn.dataset.categoryId || '';
         const amount = triggerBtn.dataset.amount || '';
@@ -383,6 +401,9 @@ function initTransactionsPage() {
         }
         if (modalTitleEl) {
             modalTitleEl.textContent = 'Edit Transaction';
+        }
+        if (accountSelect) {
+            accountSelect.value = accountId;
         }
         if (typeSelect) {
             typeSelect.value = type;
@@ -426,6 +447,7 @@ function initTransactionsPage() {
         transactionForm.reset();
         clearValidationState();
         resetSubmitButton();
+        selectDefaultAccount();
         if (typeSelect) {
             filterCategoriesByType(typeSelect.value || 'expense');
         }
@@ -482,4 +504,579 @@ function initTransactionsPage() {
         setCreateMode();
         transactionModal.show();
     }
+}
+
+function initCategoriesPage() {
+    const categoryModalEl = document.getElementById('categoryModal');
+    const categoryForm = document.getElementById('category-form');
+
+    if (!categoryModalEl || !categoryForm) {
+        return;
+    }
+
+    const addBtn = document.getElementById('add-category-btn');
+    const methodInput = document.getElementById('cat-method-input');
+    const nameInput = document.getElementById('cat-name');
+    const typeSelect = document.getElementById('cat-type');
+    const typeHidden = document.getElementById('cat-type-hidden');
+    const typeLockedNote = document.getElementById('cat-type-locked-note');
+    const iconSelect = document.getElementById('cat-icon');
+    const iconPreview = document.getElementById('cat-icon-preview');
+    const colorInput = document.getElementById('cat-color');
+    const isActiveSwitch = document.getElementById('cat-is-active');
+    const modalTitleEl = categoryModalEl.querySelector('#categoryModalLabel, .modal-title');
+    const submitBtn = categoryForm.querySelector('button[type="submit"]');
+    const defaultSubmitHtml = submitBtn ? submitBtn.innerHTML : '';
+    const storeUrl = (addBtn && addBtn.dataset.storeUrl) || categoryForm.getAttribute('action') || '';
+    const swatches = Array.from(categoryModalEl.querySelectorAll('.cat-color-swatch'));
+
+    const categoryModal = bootstrap.Modal.getOrCreateInstance(categoryModalEl);
+
+    const syncIconPreview = () => {
+        if (!iconPreview) {
+            return;
+        }
+        const selectedIcon = (iconSelect && iconSelect.value) || 'bi-tag';
+        const selectedColor = (colorInput && colorInput.value) || '#3b82f6';
+        iconPreview.className = `bi ${selectedIcon} fs-5`;
+        iconPreview.style.color = selectedColor;
+    };
+
+    const syncSwatchSelection = () => {
+        const currentColor = ((colorInput && colorInput.value) || '').toLowerCase();
+        swatches.forEach((swatch) => {
+            const isMatch = (swatch.dataset.color || '').toLowerCase() === currentColor;
+            swatch.classList.toggle('ring-2', isMatch);
+            swatch.style.outline = isMatch ? '2px solid #0d6efd' : 'none';
+            swatch.style.outlineOffset = isMatch ? '2px' : '0';
+        });
+    };
+
+    const setTypeLocked = (locked, typeValue) => {
+        if (typeSelect) {
+            typeSelect.value = typeValue;
+            typeSelect.disabled = locked;
+        }
+        if (typeHidden) {
+            typeHidden.disabled = !locked;
+            typeHidden.value = typeValue;
+        }
+        if (typeLockedNote) {
+            typeLockedNote.classList.toggle('d-none', !locked);
+        }
+    };
+
+    const clearValidationState = () => {
+        categoryForm.querySelectorAll('.is-invalid').forEach((el) => {
+            el.classList.remove('is-invalid');
+        });
+    };
+
+    const resetSubmitButton = () => {
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = defaultSubmitHtml;
+        }
+    };
+
+    const setCreateMode = () => {
+        clearValidationState();
+        resetSubmitButton();
+
+        if (storeUrl) {
+            categoryForm.setAttribute('action', storeUrl);
+        }
+        if (methodInput) {
+            methodInput.value = 'POST';
+        }
+        if (modalTitleEl) {
+            modalTitleEl.textContent = 'Add Category';
+        }
+        if (nameInput) {
+            nameInput.value = '';
+        }
+        setTypeLocked(false, 'expense');
+        if (iconSelect) {
+            iconSelect.value = 'bi-tag';
+        }
+        if (colorInput) {
+            colorInput.value = '#3b82f6';
+        }
+        if (isActiveSwitch) {
+            isActiveSwitch.checked = true;
+        }
+
+        syncIconPreview();
+        syncSwatchSelection();
+    };
+
+    const setEditMode = (triggerBtn) => {
+        clearValidationState();
+        resetSubmitButton();
+
+        const actionUrl = triggerBtn.dataset.action || '';
+        const name = triggerBtn.dataset.name || '';
+        const type = triggerBtn.dataset.type || 'expense';
+        const icon = triggerBtn.dataset.icon || 'bi-tag';
+        const color = triggerBtn.dataset.color || '#3b82f6';
+        const isActive = triggerBtn.dataset.isActive !== '0';
+        const hasTransactions = triggerBtn.dataset.hasTransactions === '1';
+
+        if (actionUrl) {
+            categoryForm.setAttribute('action', actionUrl);
+        }
+        if (methodInput) {
+            methodInput.value = 'PUT';
+        }
+        if (modalTitleEl) {
+            modalTitleEl.textContent = 'Edit Category';
+        }
+        if (nameInput) {
+            nameInput.value = name;
+        }
+        setTypeLocked(hasTransactions, type);
+        if (iconSelect) {
+            const hasOption = Array.from(iconSelect.options).some((opt) => opt.value === icon);
+            iconSelect.value = hasOption ? icon : 'bi-tag';
+        }
+        if (colorInput) {
+            colorInput.value = /^#[0-9a-fA-F]{6}$/.test(color) ? color : '#3b82f6';
+        }
+        if (isActiveSwitch) {
+            isActiveSwitch.checked = isActive;
+        }
+
+        syncIconPreview();
+        syncSwatchSelection();
+    };
+
+    if (addBtn) {
+        addBtn.addEventListener('click', () => {
+            setCreateMode();
+        });
+    }
+
+    if (iconSelect) {
+        iconSelect.addEventListener('change', syncIconPreview);
+    }
+
+    if (colorInput) {
+        colorInput.addEventListener('input', () => {
+            syncIconPreview();
+            syncSwatchSelection();
+        });
+        colorInput.addEventListener('change', () => {
+            syncIconPreview();
+            syncSwatchSelection();
+        });
+    }
+
+    swatches.forEach((swatch) => {
+        swatch.addEventListener('click', () => {
+            const swatchColor = swatch.dataset.color;
+            if (colorInput && swatchColor) {
+                colorInput.value = swatchColor;
+                syncIconPreview();
+                syncSwatchSelection();
+            }
+        });
+    });
+
+    categoryForm.addEventListener('submit', () => {
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Saving...';
+        }
+    });
+
+    categoryModalEl.addEventListener('hidden.bs.modal', () => {
+        categoryForm.reset();
+        clearValidationState();
+        resetSubmitButton();
+        setTypeLocked(false, 'expense');
+        syncIconPreview();
+        syncSwatchSelection();
+    });
+
+    const deleteModalEl = document.getElementById('deleteCategoryModal');
+    const deleteForm = document.getElementById('delete-category-form');
+    const deleteSummaryEl = document.getElementById('delete-category-summary');
+    const deleteSubmitBtn = deleteForm ? deleteForm.querySelector('button[type="submit"]') : null;
+    const defaultDeleteSubmitHtml = deleteSubmitBtn ? deleteSubmitBtn.innerHTML : '';
+    const deleteModal = deleteModalEl ? bootstrap.Modal.getOrCreateInstance(deleteModalEl) : null;
+
+    if (deleteForm && deleteSubmitBtn) {
+        deleteForm.addEventListener('submit', () => {
+            deleteSubmitBtn.disabled = true;
+            deleteSubmitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Deleting...';
+        });
+    }
+
+    if (deleteModalEl && deleteSubmitBtn) {
+        deleteModalEl.addEventListener('hidden.bs.modal', () => {
+            deleteSubmitBtn.disabled = false;
+            deleteSubmitBtn.innerHTML = defaultDeleteSubmitHtml;
+        });
+    }
+
+    document.addEventListener('submit', (event) => {
+        const toggleForm = event.target.closest('.toggle-category-form');
+        if (toggleForm) {
+            const toggleBtn = toggleForm.querySelector('.btn-toggle-category');
+            if (toggleBtn) {
+                toggleBtn.disabled = true;
+            }
+        }
+    });
+
+    document.addEventListener('click', (event) => {
+        const editBtn = event.target.closest('.btn-edit-category');
+        if (editBtn) {
+            setEditMode(editBtn);
+            if (!editBtn.hasAttribute('data-bs-toggle')) {
+                categoryModal.show();
+            }
+            return;
+        }
+
+        const deleteBtn = event.target.closest('.btn-delete-category');
+        if (deleteBtn && deleteForm && deleteModal) {
+            const actionUrl = deleteBtn.dataset.action || '';
+            if (actionUrl) {
+                deleteForm.setAttribute('action', actionUrl);
+            }
+            if (deleteSummaryEl) {
+                deleteSummaryEl.textContent = deleteBtn.dataset.summary || '';
+            }
+            if (!deleteBtn.hasAttribute('data-bs-toggle')) {
+                deleteModal.show();
+            }
+        }
+    });
+
+    syncIconPreview();
+    syncSwatchSelection();
+}
+
+function initAccountsPage() {
+    const accountModalEl = document.getElementById('accountModal');
+    const accountForm = document.getElementById('account-form');
+    const transferModalEl = document.getElementById('transferModal');
+    const transferForm = document.getElementById('transfer-form');
+    const deleteModalEl = document.getElementById('deleteAccountModal');
+    const deleteForm = document.getElementById('delete-account-form');
+
+    if (!accountModalEl && !transferModalEl && !deleteModalEl) {
+        return;
+    }
+
+    // Account Add / Edit Modal
+    if (accountModalEl && accountForm) {
+        const addBtn = document.getElementById('add-account-btn');
+        const methodInput = document.getElementById('acc-method-input');
+        const nameInput = document.getElementById('acc-name');
+        const typeSelect = document.getElementById('acc-type');
+        const numberInput = document.getElementById('acc-number');
+        const initialBalanceInput = document.getElementById('acc-initial-balance');
+        const isDefaultSwitch = document.getElementById('acc-is-default');
+        const isActiveSwitch = document.getElementById('acc-is-active');
+        const modalTitleEl = accountModalEl.querySelector('#accountModalLabel, .modal-title');
+        const submitBtn = accountForm.querySelector('button[type="submit"]');
+        const defaultSubmitHtml = submitBtn ? submitBtn.innerHTML : '';
+        const storeUrl = (addBtn && addBtn.dataset.storeUrl) || accountForm.getAttribute('action') || '';
+
+        const accountModal = bootstrap.Modal.getOrCreateInstance(accountModalEl);
+
+        const clearAccountValidation = () => {
+            accountForm.querySelectorAll('.is-invalid').forEach((el) => {
+                el.classList.remove('is-invalid');
+            });
+        };
+
+        const resetAccountSubmit = () => {
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = defaultSubmitHtml;
+            }
+        };
+
+        const setCreateMode = () => {
+            clearAccountValidation();
+            resetAccountSubmit();
+
+            if (storeUrl) {
+                accountForm.setAttribute('action', storeUrl);
+            }
+            if (methodInput) {
+                methodInput.value = 'POST';
+            }
+            if (modalTitleEl) {
+                modalTitleEl.textContent = 'Add Account';
+            }
+            if (nameInput) {
+                nameInput.value = '';
+            }
+            if (typeSelect) {
+                typeSelect.value = 'bank';
+            }
+            if (numberInput) {
+                numberInput.value = '';
+            }
+            if (initialBalanceInput) {
+                initialBalanceInput.value = '0.00';
+            }
+            if (isDefaultSwitch) {
+                isDefaultSwitch.checked = false;
+            }
+            if (isActiveSwitch) {
+                isActiveSwitch.checked = true;
+            }
+        };
+
+        const setEditMode = (triggerBtn) => {
+            clearAccountValidation();
+            resetAccountSubmit();
+
+            const actionUrl = triggerBtn.dataset.action || '';
+            const name = triggerBtn.dataset.name || '';
+            const accountType = triggerBtn.dataset.accountType || 'bank';
+            const accountNumber = triggerBtn.dataset.accountNumber || '';
+            const initialBalance = triggerBtn.dataset.initialBalance || '0.00';
+            const isDefault = triggerBtn.dataset.isDefault === '1';
+            const isActive = triggerBtn.dataset.isActive !== '0';
+
+            if (actionUrl) {
+                accountForm.setAttribute('action', actionUrl);
+            }
+            if (methodInput) {
+                methodInput.value = 'PUT';
+            }
+            if (modalTitleEl) {
+                modalTitleEl.textContent = 'Edit Account';
+            }
+            if (nameInput) {
+                nameInput.value = name;
+            }
+            if (typeSelect) {
+                typeSelect.value = accountType;
+            }
+            if (numberInput) {
+                numberInput.value = accountNumber;
+            }
+            if (initialBalanceInput) {
+                initialBalanceInput.value = initialBalance;
+            }
+            if (isDefaultSwitch) {
+                isDefaultSwitch.checked = isDefault;
+            }
+            if (isActiveSwitch) {
+                isActiveSwitch.checked = isActive;
+            }
+        };
+
+        if (addBtn) {
+            addBtn.addEventListener('click', () => {
+                setCreateMode();
+            });
+        }
+
+        accountForm.addEventListener('submit', () => {
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Saving...';
+            }
+        });
+
+        accountModalEl.addEventListener('hidden.bs.modal', () => {
+            accountForm.reset();
+            clearAccountValidation();
+            resetAccountSubmit();
+        });
+
+        document.addEventListener('click', (event) => {
+            const editBtn = event.target.closest('.btn-edit-account');
+            if (editBtn) {
+                setEditMode(editBtn);
+                if (!editBtn.hasAttribute('data-bs-toggle')) {
+                    accountModal.show();
+                }
+            }
+        });
+    }
+
+    // Transfer Funds Modal
+    if (transferModalEl && transferForm) {
+        const openTransferBtn = document.getElementById('open-transfer-btn');
+        const fromSelect = document.getElementById('transfer-from-account-id');
+        const toSelect = document.getElementById('transfer-to-account-id');
+        const amountInput = document.getElementById('transfer-amount');
+        const dateInput = document.getElementById('transfer-date');
+        const descriptionInput = document.getElementById('transfer-description');
+        const transferSubmitBtn = document.getElementById('transfer-submit-btn');
+        const defaultTransferSubmitHtml = transferSubmitBtn ? transferSubmitBtn.innerHTML : '';
+        const transferUrl = (openTransferBtn && openTransferBtn.dataset.transferUrl) || transferForm.getAttribute('action') || '';
+
+        const transferModal = bootstrap.Modal.getOrCreateInstance(transferModalEl);
+
+        const syncTransferOptions = () => {
+            if (!fromSelect || !toSelect) {
+                return;
+            }
+
+            const fromVal = fromSelect.value;
+            const toVal = toSelect.value;
+
+            Array.from(toSelect.options).forEach((option) => {
+                option.disabled = fromVal !== '' && option.value === fromVal;
+            });
+
+            Array.from(fromSelect.options).forEach((option) => {
+                option.disabled = toVal !== '' && option.value === toVal;
+            });
+
+            if (fromVal !== '' && fromVal === toVal) {
+                toSelect.value = '';
+                toSelect.classList.add('is-invalid');
+            } else {
+                toSelect.classList.remove('is-invalid');
+            }
+        };
+
+        const prepareTransferModal = (preselectedFromId = '') => {
+            transferForm.reset();
+            transferForm.querySelectorAll('.is-invalid').forEach((el) => {
+                el.classList.remove('is-invalid');
+            });
+
+            if (transferUrl) {
+                transferForm.setAttribute('action', transferUrl);
+            }
+            if (transferSubmitBtn) {
+                const hasEnoughAccounts = fromSelect && fromSelect.options.length > 2;
+                transferSubmitBtn.disabled = !hasEnoughAccounts;
+                transferSubmitBtn.innerHTML = defaultTransferSubmitHtml;
+            }
+            if (dateInput) {
+                dateInput.value = getTodayIsoDate();
+            }
+            if (amountInput) {
+                amountInput.value = '';
+            }
+            if (descriptionInput) {
+                descriptionInput.value = '';
+            }
+            if (fromSelect) {
+                fromSelect.value = preselectedFromId;
+            }
+            if (toSelect) {
+                toSelect.value = '';
+            }
+            syncTransferOptions();
+        };
+
+        if (fromSelect) {
+            fromSelect.addEventListener('change', syncTransferOptions);
+        }
+        if (toSelect) {
+            toSelect.addEventListener('change', syncTransferOptions);
+        }
+
+        if (openTransferBtn) {
+            openTransferBtn.addEventListener('click', () => {
+                prepareTransferModal('');
+            });
+        }
+
+        document.addEventListener('click', (event) => {
+            const transferBtn = event.target.closest('.btn-transfer-from-account');
+            if (transferBtn) {
+                const fromId = transferBtn.dataset.fromAccountId || '';
+                prepareTransferModal(fromId);
+                if (!transferBtn.hasAttribute('data-bs-toggle')) {
+                    transferModal.show();
+                }
+            }
+        });
+
+        transferForm.addEventListener('submit', (event) => {
+            if (fromSelect && toSelect && fromSelect.value && fromSelect.value === toSelect.value) {
+                event.preventDefault();
+                toSelect.classList.add('is-invalid');
+                return;
+            }
+
+            if (transferSubmitBtn) {
+                transferSubmitBtn.disabled = true;
+                transferSubmitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Transferring...';
+            }
+        });
+
+        transferModalEl.addEventListener('hidden.bs.modal', () => {
+            transferForm.reset();
+            transferForm.querySelectorAll('.is-invalid').forEach((el) => {
+                el.classList.remove('is-invalid');
+            });
+            if (fromSelect) {
+                Array.from(fromSelect.options).forEach((opt) => {
+                    opt.disabled = false;
+                });
+            }
+            if (toSelect) {
+                Array.from(toSelect.options).forEach((opt) => {
+                    opt.disabled = false;
+                });
+            }
+            if (transferSubmitBtn) {
+                const hasEnoughAccounts = fromSelect && fromSelect.options.length > 2;
+                transferSubmitBtn.disabled = !hasEnoughAccounts;
+                transferSubmitBtn.innerHTML = defaultTransferSubmitHtml;
+            }
+        });
+    }
+
+    // Delete Account Modal & Toggle Double-Submit Guard
+    if (deleteModalEl && deleteForm) {
+        const deleteSummaryEl = document.getElementById('delete-account-summary');
+        const deleteSubmitBtn = deleteForm.querySelector('button[type="submit"]');
+        const defaultDeleteSubmitHtml = deleteSubmitBtn ? deleteSubmitBtn.innerHTML : '';
+        const deleteModal = bootstrap.Modal.getOrCreateInstance(deleteModalEl);
+
+        if (deleteSubmitBtn) {
+            deleteForm.addEventListener('submit', () => {
+                deleteSubmitBtn.disabled = true;
+                deleteSubmitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Deleting...';
+            });
+
+            deleteModalEl.addEventListener('hidden.bs.modal', () => {
+                deleteSubmitBtn.disabled = false;
+                deleteSubmitBtn.innerHTML = defaultDeleteSubmitHtml;
+            });
+        }
+
+        document.addEventListener('click', (event) => {
+            const deleteBtn = event.target.closest('.btn-delete-account');
+            if (deleteBtn) {
+                const actionUrl = deleteBtn.dataset.action || '';
+                if (actionUrl) {
+                    deleteForm.setAttribute('action', actionUrl);
+                }
+                if (deleteSummaryEl) {
+                    deleteSummaryEl.textContent = deleteBtn.dataset.summary || '';
+                }
+                if (!deleteBtn.hasAttribute('data-bs-toggle')) {
+                    deleteModal.show();
+                }
+            }
+        });
+    }
+
+    document.addEventListener('submit', (event) => {
+        const toggleForm = event.target.closest('.toggle-account-form');
+        if (toggleForm) {
+            const toggleBtn = toggleForm.querySelector('.btn-toggle-account');
+            if (toggleBtn) {
+                toggleBtn.disabled = true;
+            }
+        }
+    });
 }

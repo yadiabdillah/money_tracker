@@ -10,6 +10,10 @@ use Illuminate\Support\Facades\DB;
 
 class DashboardService
 {
+    public function __construct(
+        protected AccountService $accountService
+    ) {}
+
     /**
      * Palette for top expense category breakdown items.
      */
@@ -43,13 +47,15 @@ class DashboardService
         $monthlyTrend = $this->buildMonthlyTrend($familyId, $selectedDate);
         $categoryBreakdown = $this->buildCategoryBreakdown($familyId, $startDate, $endDate, $kpis['total_expense']);
 
-        $recentTransactions = Transaction::with(['category', 'user'])
+        $recentTransactions = Transaction::with(['category', 'user', 'account', 'transferAccount'])
             ->forFamily($familyId)
             ->notDeleted()
             ->orderByDesc('transaction_date')
             ->orderByDesc('id')
             ->limit(10)
             ->get();
+
+        $accounts = $this->accountService->getAccountsWithLiveBalances($familyId, true);
 
         return [
             'selected_month' => $selectedMonth,
@@ -59,6 +65,7 @@ class DashboardService
             'monthly_trend' => $monthlyTrend,
             'category_breakdown' => $categoryBreakdown,
             'recent_transactions' => $recentTransactions,
+            'accounts' => $accounts,
         ];
     }
 
@@ -144,6 +151,7 @@ class DashboardService
                 'has_data' => false,
             ],
             'recent_transactions' => new EloquentCollection(),
+            'accounts' => new EloquentCollection(),
         ];
     }
 
@@ -160,7 +168,7 @@ class DashboardService
             ->selectRaw("
                 COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END), 0) AS total_income,
                 COALESCE(SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END), 0) AS total_expense,
-                COUNT(*) AS transaction_count
+                COALESCE(SUM(CASE WHEN type IN ('income', 'expense') THEN 1 ELSE 0 END), 0) AS transaction_count
             ")
             ->first();
 
@@ -173,6 +181,10 @@ class DashboardService
                 COALESCE(SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END), 0) AS total_expense
             ")
             ->first();
+
+        $initialBalanceSum = (float) DB::table('accounts')
+            ->where('family_id', $familyId)
+            ->sum('initial_balance');
 
         $familyMembersCount = (int) DB::table('users')
             ->where('family_id', $familyId)
@@ -189,7 +201,7 @@ class DashboardService
             'total_expense' => $totalExpense,
             'net_balance' => $totalIncome - $totalExpense,
             'transaction_count' => (int) ($monthStats->transaction_count ?? 0),
-            'overall_balance' => $overallIncome - $overallExpense,
+            'overall_balance' => $initialBalanceSum + $overallIncome - $overallExpense,
             'family_members_count' => $familyMembersCount,
         ];
     }

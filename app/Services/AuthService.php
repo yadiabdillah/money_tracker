@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Account;
 use App\Models\User;
 use App\Models\Family;
 use Illuminate\Support\Facades\Auth;
@@ -84,6 +85,15 @@ class AuthService
                 $family = Family::create([
                     'name' => trim($data['family_name']),
                     'invite_code' => $inviteCode,
+                ]);
+
+                Account::create([
+                    'family_id' => $family->id,
+                    'name' => 'Main Bank Account',
+                    'account_type' => 'bank',
+                    'initial_balance' => 0.00,
+                    'is_default' => true,
+                    'is_active' => true,
                 ]);
 
                 $familyId = $family->id;
