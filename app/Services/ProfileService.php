@@ -7,10 +7,21 @@ use Illuminate\Support\Facades\Log;
 
 class ProfileService
 {
+    public function __construct(
+        protected ApiTokenService $apiTokenService
+    ) {}
+
     /**
-     * Load profile details and related family context for the authenticated user.
+     * Load profile details, Telegram link state, API tokens, and family context for the user.
      *
-     * @return array{user: User, family: \App\Models\Family|null, telegram_linked: bool}
+     * @return array{
+     *     user: User,
+     *     family: \App\Models\Family|null,
+     *     telegram_linked: bool,
+     *     telegram_username: string|null,
+     *     telegram_linked_at: \Illuminate\Support\Carbon|null,
+     *     api_tokens: \Illuminate\Database\Eloquent\Collection<int, \App\Models\ApiToken>
+     * }
      */
     public function getProfileData(User $user): array
     {
@@ -20,6 +31,9 @@ class ProfileService
             'user' => $user,
             'family' => $user->family,
             'telegram_linked' => $user->telegram_id !== null,
+            'telegram_username' => $user->telegram_username,
+            'telegram_linked_at' => $user->telegram_linked_at,
+            'api_tokens' => $this->apiTokenService->listUserTokens($user),
         ];
     }
 

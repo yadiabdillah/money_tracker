@@ -31,5 +31,15 @@ class AppServiceProvider extends ServiceProvider
             $email = (string) $request->input('email');
             return Limit::perMinute(5)->by($email . '|' . $request->ip());
         });
+
+        // Rate Limiter for REST API: 60 requests per minute per user or IP
+        RateLimiter::for('api', function (Request $request) {
+            return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
+        });
+
+        // Rate Limiter for Telegram Webhook: 120 requests per minute per IP
+        RateLimiter::for('telegram-webhook', function (Request $request) {
+            return Limit::perMinute(120)->by($request->ip());
+        });
     }
 }

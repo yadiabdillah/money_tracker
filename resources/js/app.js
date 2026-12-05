@@ -66,6 +66,23 @@ function initSidebar() {
     window.addEventListener('resize', syncDesktopState);
 }
 
+async function copyTextToClipboard(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return;
+    }
+
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    document.execCommand('copy');
+    document.body.removeChild(textarea);
+}
+
 function initCopyInvite() {
     const copyBtn = document.getElementById('copy-invite-btn');
     if (!copyBtn) {
@@ -74,22 +91,6 @@ function initCopyInvite() {
 
     let resetTimer = null;
     const originalHtml = copyBtn.innerHTML;
-
-    const copyText = async (text) => {
-        if (navigator.clipboard && window.isSecureContext) {
-            await navigator.clipboard.writeText(text);
-            return;
-        }
-        const textarea = document.createElement('textarea');
-        textarea.value = text;
-        textarea.setAttribute('readonly', '');
-        textarea.style.position = 'fixed';
-        textarea.style.opacity = '0';
-        document.body.appendChild(textarea);
-        textarea.select();
-        document.execCommand('copy');
-        document.body.removeChild(textarea);
-    };
 
     copyBtn.addEventListener('click', async () => {
         const codeEl = document.getElementById('family-invite-code') || document.getElementById('invite-code-text');
@@ -100,7 +101,7 @@ function initCopyInvite() {
         }
 
         try {
-            await copyText(inviteCode);
+            await copyTextToClipboard(inviteCode);
             copyBtn.innerHTML = '<i class="bi bi-check2 me-1"></i>Copied!';
             if (resetTimer) {
                 clearTimeout(resetTimer);
@@ -1283,8 +1284,21 @@ function initReportsPage() {
 function initProfilePage() {
     const profileInfoForm = document.getElementById('profile-info-form');
     const profilePasswordForm = document.getElementById('profile-password-form');
+    const telegramLinkCodeForm = document.getElementById('telegram-link-code-form');
+    const telegramUnlinkForm = document.getElementById('telegram-unlink-form');
+    const apiTokenCreateForm = document.getElementById('api-token-create-form');
+    const profileTelegramCard = document.getElementById('profile-telegram-card');
+    const profileApiTokensCard = document.getElementById('profile-api-tokens-card');
 
-    if (!profileInfoForm && !profilePasswordForm) {
+    if (
+        !profileInfoForm &&
+        !profilePasswordForm &&
+        !telegramLinkCodeForm &&
+        !telegramUnlinkForm &&
+        !apiTokenCreateForm &&
+        !profileTelegramCard &&
+        !profileApiTokensCard
+    ) {
         return;
     }
 
@@ -1303,6 +1317,48 @@ function initProfilePage() {
 
     bindSubmitGuard(profileInfoForm, 'Saving...');
     bindSubmitGuard(profilePasswordForm, 'Updating...');
+    bindSubmitGuard(telegramLinkCodeForm, 'Generating...');
+    bindSubmitGuard(telegramUnlinkForm, 'Unlinking...');
+    bindSubmitGuard(apiTokenCreateForm, 'Creating...');
+
+    document.querySelectorAll('.api-token-revoke-form').forEach((form) => {
+        bindSubmitGuard(form, 'Revoking...');
+    });
+
+    const bindCopyButton = (buttonId, targetInputId) => {
+        const btn = document.getElementById(buttonId);
+        if (!btn) {
+            return;
+        }
+
+        let resetTimer = null;
+        const originalHtml = btn.innerHTML;
+
+        btn.addEventListener('click', async () => {
+            const targetEl = document.getElementById(targetInputId);
+            const textToCopy = (btn.dataset.copyText || (targetEl ? targetEl.value || targetEl.textContent : '') || '').trim();
+
+            if (!textToCopy) {
+                return;
+            }
+
+            try {
+                await copyTextToClipboard(textToCopy);
+                btn.innerHTML = '<i class="bi bi-check2 me-1"></i>Copied!';
+                if (resetTimer) {
+                    clearTimeout(resetTimer);
+                }
+                resetTimer = setTimeout(() => {
+                    btn.innerHTML = originalHtml;
+                }, 2000);
+            } catch {
+                // Ignore clipboard errors gracefully
+            }
+        });
+    };
+
+    bindCopyButton('copy-telegram-link-btn', 'telegram-link-command-input');
+    bindCopyButton('copy-api-token-btn', 'plain-api-token-input');
 
     document.querySelectorAll('.toggle-password-btn[data-target]').forEach((btn) => {
         btn.addEventListener('click', () => {

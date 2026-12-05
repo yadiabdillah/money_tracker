@@ -21,6 +21,10 @@ class User extends Authenticatable
         'email',
         'password',
         'telegram_id',
+        'telegram_username',
+        'telegram_linked_at',
+        'telegram_link_token',
+        'telegram_link_expires_at',
         'role',
         'is_active',
     ];
@@ -28,12 +32,15 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'telegram_link_token',
     ];
 
     protected $casts = [
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
         'telegram_id' => 'integer',
+        'telegram_linked_at' => 'datetime',
+        'telegram_link_expires_at' => 'datetime',
         'is_active' => 'boolean',
     ];
 
@@ -51,6 +58,14 @@ class User extends Authenticatable
     public function transactions(): HasMany
     {
         return $this->hasMany(Transaction::class);
+    }
+
+    /**
+     * User owns many personal REST API tokens.
+     */
+    public function apiTokens(): HasMany
+    {
+        return $this->hasMany(ApiToken::class);
     }
 
     /**
